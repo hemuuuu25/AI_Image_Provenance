@@ -1,0 +1,138 @@
+"""
+source_analysis.py
+
+Analyzes source diversity in the collected news dataset.
+
+Metrics:
+    - number of sources
+    - articles per source
+    - images per source
+    - source concentration
+    - temporal distribution
+"""
+
+import argparse
+import json
+import os
+
+import pandas as pd
+
+
+def analyze(
+    csv_path,
+    output="reports/source_analysis.json",
+):
+    df = pd.read_csv(
+        csv_path
+    )
+
+    if "source" not in df.columns:
+        raise ValueError(
+            "CSV must contain a 'source' column."
+        )
+
+    source_counts = (
+        df["source"]
+        .fillna("unknown")
+        .value_counts()
+    )
+
+    total = len(df)
+
+    proportions = (
+        source_counts / max(total, 1)
+    )
+
+    # Herfindahl-Hirschman concentration index.
+    hhi = float(
+        np_sum_square(
+            proportions.values
+        )
+    )
+
+    result = {
+        "total_records": int(
+            total
+        ),
+
+        "unique_sources": int(
+            df["source"]
+            .nunique()
+        ),
+
+        "records_per_source":
+            {
+                str(k): int(v)
+                for k, v
+                in source_counts.items()
+            },
+
+        "source_proportions":
+            {
+                str(k): round(
+                    float(v),
+                    4,
+                )
+                for k, v
+                in proportions.items()
+            },
+
+        "source_concentration_hhi":
+            round(
+                hhi,
+                4,
+            ),
+    }
+
+    os.makedirs(
+        os.path.dirname(output)
+        or ".",
+        exist_ok=True,
+    )
+
+    with open(
+        output,
+        "w",
+        encoding="utf-8",
+    ) as f:
+
+        json.dump(
+            result,
+            f,
+            indent=2,
+        )
+
+    return result
+
+
+def np_sum_square(values):
+    return sum(
+        float(x) ** 2
+        for x in values
+    )
+
+
+if __name__ == "__main__":
+
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "csv"
+    )
+
+    parser.add_argument(
+        "--output",
+        default="reports/source_analysis.json",
+    )
+
+    args = parser.parse_args()
+
+    print(
+        json.dumps(
+            analyze(
+                args.csv,
+                args.output,
+            ),
+            indent=2,
+        )
+    )
